@@ -6,13 +6,13 @@ trigger:
 pool:
   vmImage: "ubuntu-24.04"
 
-# Two stages so the run page shows a timeline: build, then the Lighthouse audit.
+# Three stages so the run page shows each step separately: type-check, build, then Lighthouse.
 stages:
-  - stage: Build
-    displayName: "Compilar"
+  - stage: TypeCheck
+    displayName: "Revisión de tipos (TypeScript)"
     jobs:
-      - job: Build
-        displayName: "npm ci, type-check y build"
+      - job: TypeCheck
+        displayName: "npm ci y type-check"
         steps:
           - task: UseNode@1
             inputs:
@@ -26,9 +26,25 @@ stages:
             workingDirectory: frontend
             displayName: "type-check"
 
-          - script: npm run build
+  - stage: Build
+    displayName: "Compilar"
+    dependsOn: TypeCheck
+    jobs:
+      - job: Build
+        displayName: "npm ci y vite build"
+        steps:
+          - task: UseNode@1
+            inputs:
+              version: "20.x"
+
+          - script: npm ci
             workingDirectory: frontend
-            displayName: "npm run build"
+            displayName: "npm ci"
+
+          # Use vite build directly instead of npm run build so tsc -b does not run twice.
+          - script: npx vite build
+            workingDirectory: frontend
+            displayName: "vite build"
 
           # The next stage runs on a fresh machine, so it gets the build as an artifact.
           - task: PublishPipelineArtifact@1
