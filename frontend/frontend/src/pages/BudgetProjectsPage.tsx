@@ -1,4 +1,5 @@
-import { useEffect, useRef, useState, type DragEvent, type FormEvent } from "react";
+import { useEffect, useRef, useState, type DragEvent, type FormEvent, type MouseEvent as ReactMouseEvent } from "react";
+import { createPortal } from "react-dom";
 import { useNavigate } from "react-router-dom";
 import { ChevronDown, FileSpreadsheet, FolderOpen, Paperclip, Pencil, Sparkles, Trash2 } from "lucide-react";
 import * as budgetProjectsApi from "../api/budgetProjects";
@@ -9,6 +10,16 @@ import { AiBudgetDraft } from "../components/AiBudgetDraft";
 import { useConfirm } from "../components/useConfirm";
 
 const MAX_FILE_BYTES = 5 * 1024 * 1024;
+const MENU_ESTIMATED_HEIGHT = 156;
+const MENU_GAP = 4;
+const MENU_EDGE = 8;
+
+type OpenMenuState = {
+  project: BudgetProjectSummaryDto;
+  top: number;
+  right: number;
+  up: boolean;
+};
 
 function fileProblem(file: File) {
   if (!file.name.toLowerCase().endsWith(".xlsx")) return "El archivo debe estar en formato .xlsx.";
@@ -33,29 +44,60 @@ export default function BudgetProjectsPage() {
   const [walletProjectId, setWalletProjectId] = useState<string | null>(null);
   const [deletingId, setDeletingId] = useState<string | null>(null);
   const [listError, setListError] = useState<string | null>(null);
-  const [menuFor, setMenuFor] = useState<string | null>(null);
+  const [openMenu, setOpenMenu] = useState<OpenMenuState | null>(null);
   const [renaming, setRenaming] = useState<BudgetProjectSummaryDto | null>(null);
   const [newName, setNewName] = useState("");
   const [renameError, setRenameError] = useState<string | null>(null);
   const [savingName, setSavingName] = useState(false);
   const menuRef = useRef<HTMLDivElement>(null);
+  const menuTriggerRef = useRef<HTMLButtonElement | null>(null);
 
-  // The options panel closes on Escape or on a click anywhere outside it.
+  // The options panel renders in a body portal so the list's scroll container never clips it.
+  // It closes on Escape, outside click, page/list scroll, or resize so it never drifts away.
   useEffect(() => {
-    if (!menuFor) return;
+    if (!openMenu) return;
     const onClick = (e: MouseEvent) => {
-      if (menuRef.current && !menuRef.current.contains(e.target as Node)) setMenuFor(null);
+      const target = e.target as Node;
+      if (!menuRef.current?.contains(target) && !menuTriggerRef.current?.contains(target)) {
+        setOpenMenu(null);
+      }
     };
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape") setMenuFor(null);
+      if (e.key === "Escape") setOpenMenu(null);
     };
+    const onScroll = (e: Event) => {
+      if (!menuRef.current?.contains(e.target as Node)) setOpenMenu(null);
+    };
+    const onResize = () => setOpenMenu(null);
     document.addEventListener("mousedown", onClick);
     document.addEventListener("keydown", onKey);
+    window.addEventListener("scroll", onScroll, true);
+    window.addEventListener("resize", onResize);
     return () => {
       document.removeEventListener("mousedown", onClick);
       document.removeEventListener("keydown", onKey);
+      window.removeEventListener("scroll", onScroll, true);
+      window.removeEventListener("resize", onResize);
     };
-  }, [menuFor]);
+  }, [openMenu]);
+
+  const toggleMenu = (project: BudgetProjectSummaryDto, e: ReactMouseEvent<HTMLButtonElement>) => {
+    if (openMenu?.project.id === project.id) {
+      setOpenMenu(null);
+      return;
+    }
+    const button = e.currentTarget;
+    const rect = button.getBoundingClientRect();
+    const spaceBelow = window.innerHeight - rect.bottom;
+    const up = spaceBelow < MENU_ESTIMATED_HEIGHT && rect.top > spaceBelow;
+    menuTriggerRef.current = button;
+    setOpenMenu({
+      project,
+      top: up ? rect.top - MENU_GAP : rect.bottom + MENU_GAP,
+      right: Math.max(MENU_EDGE, window.innerWidth - rect.right),
+      up,
+    });
+  };
 
   useEffect(() => {
     budgetProjectsApi
@@ -69,7 +111,7 @@ export default function BudgetProjectsPage() {
   }, []);
 
   const openRename = (project: BudgetProjectSummaryDto) => {
-    setMenuFor(null);
+    setOpenMenu(null);
     setRenaming(project);
     setNewName(project.name);
     setRenameError(null);
@@ -92,7 +134,7 @@ export default function BudgetProjectsPage() {
   };
 
   const deleteProject = async (project: BudgetProjectSummaryDto) => {
-    setMenuFor(null);
+    setOpenMenu(null);
     const inWallet = project.id === walletProjectId;
     const ok = await confirm({
       title: "¿Borrar este presupuesto?",
@@ -197,12 +239,12 @@ export default function BudgetProjectsPage() {
       {/* Its own scroll on wide screens, so a long history never stretches the page. */}
       <div className="divide-y divide-hairline lg:max-h-[calc(100vh-14rem)] lg:overflow-y-auto lg:-mx-2 lg:px-2">
         {projects?.map((project) => {
-          const open = menuFor === project.id;
+          const open = openMenu?.project.id === project.id;
           return (
-            <div key={project.id} className="relative" ref={open ? menuRef : undefined}>
+            <div key={project.id}>
               <button
                 type="button"
-                onClick={() => setMenuFor(open ? null : project.id)}
+                onClick={(e) => toggleMenu(project, e)}
                 aria-haspopup="menu"
                 aria-expanded={open}
                 className={`group flex w-full items-center gap-3 -mx-2 px-2 py-3 rounded-[14px] text-left text-sm hover:bg-surface-alt ${
@@ -232,48 +274,62 @@ export default function BudgetProjectsPage() {
                   aria-hidden="true"
                 />
               </button>
-
-              {open && (
-                <div
-                  role="menu"
-                  aria-label={`Opciones de ${project.name}`}
-                  className="absolute right-0 top-full z-20 mt-1 w-56 rounded-[14px] border border-hairline bg-paper p-1.5 shadow-lg origin-top-right motion-safe:animate-pop-in"
-                >
-                  <button
-                    type="button"
-                    role="menuitem"
-                    onClick={() => navigate(`/presupuestos/${project.id}`)}
-                    className="flex w-full items-center gap-2.5 rounded-[10px] px-3 py-2 text-sm font-medium text-ink hover:bg-brand-soft"
-                  >
-                    <FolderOpen size={16} className="text-accent" aria-hidden="true" />
-                    Abrir presupuesto
-                  </button>
-                  <button
-                    type="button"
-                    role="menuitem"
-                    onClick={() => openRename(project)}
-                    className="flex w-full items-center gap-2.5 rounded-[10px] px-3 py-2 text-sm font-medium text-ink hover:bg-brand-soft"
-                  >
-                    <Pencil size={16} className="text-accent" aria-hidden="true" />
-                    Cambiar nombre
-                  </button>
-                  <div className="my-1 border-t border-hairline" />
-                  <button
-                    type="button"
-                    role="menuitem"
-                    onClick={() => deleteProject(project)}
-                    disabled={deletingId !== null}
-                    className="flex w-full items-center gap-2.5 rounded-[10px] px-3 py-2 text-sm font-medium text-ember hover:bg-danger-soft disabled:opacity-50"
-                  >
-                    <Trash2 size={16} aria-hidden="true" />
-                    Borrar
-                  </button>
-                </div>
-              )}
             </div>
           );
         })}
       </div>
+      {openMenu &&
+        createPortal(
+          <div
+            ref={menuRef}
+            role="menu"
+            aria-label={`Opciones de ${openMenu.project.name}`}
+            style={{
+              position: "fixed",
+              right: openMenu.right,
+              top: openMenu.up ? undefined : openMenu.top,
+              bottom: openMenu.up ? window.innerHeight - openMenu.top : undefined,
+            }}
+            className={`z-[60] w-56 rounded-[14px] border border-hairline bg-paper p-1.5 shadow-lg motion-safe:animate-pop-in ${
+              openMenu.up ? "origin-bottom-right" : "origin-top-right"
+            }`}
+          >
+            <button
+              type="button"
+              role="menuitem"
+              onClick={() => {
+                const id = openMenu.project.id;
+                setOpenMenu(null);
+                navigate(`/presupuestos/${id}`);
+              }}
+              className="flex w-full items-center gap-2.5 rounded-[10px] px-3 py-2 text-sm font-medium text-ink hover:bg-brand-soft"
+            >
+              <FolderOpen size={16} className="text-accent" aria-hidden="true" />
+              Abrir presupuesto
+            </button>
+            <button
+              type="button"
+              role="menuitem"
+              onClick={() => openRename(openMenu.project)}
+              className="flex w-full items-center gap-2.5 rounded-[10px] px-3 py-2 text-sm font-medium text-ink hover:bg-brand-soft"
+            >
+              <Pencil size={16} className="text-accent" aria-hidden="true" />
+              Cambiar nombre
+            </button>
+            <div className="my-1 border-t border-hairline" />
+            <button
+              type="button"
+              role="menuitem"
+              onClick={() => deleteProject(openMenu.project)}
+              disabled={deletingId !== null}
+              className="flex w-full items-center gap-2.5 rounded-[10px] px-3 py-2 text-sm font-medium text-ember hover:bg-danger-soft disabled:opacity-50"
+            >
+              <Trash2 size={16} aria-hidden="true" />
+              Borrar
+            </button>
+          </div>,
+          document.body
+        )}
     </Card>
   );
 

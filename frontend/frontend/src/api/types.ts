@@ -114,3 +114,109 @@ export interface BudgetReviewDto {
   suggestions: BudgetSuggestionDto[];
   remainingToday: number;
 }
+
+// Inventory module: private per account, focused on stock & replenishment, with read-only MCP.
+export type InventoryStockStatus = "Ok" | "LowStock" | "OutOfStock";
+
+export interface InventoryItemDto {
+  id: string;
+  name: string;
+  category: string;
+  quantity: number;
+  initialQuantity: number;
+  minStock: number;
+  unit: string;
+  unitPrice: number;
+  notes: string | null;
+  remainingPercent: number;
+  status: InventoryStockStatus;
+  isLowStock: boolean;
+  updatedAt: string;
+}
+
+export interface InventoryCategorySummaryDto {
+  category: string;
+  productCount: number;
+  totalUnits: number;
+  totalValue: number;
+  lowStockCount: number;
+  outOfStockCount: number;
+}
+
+export interface InventorySummaryDto {
+  productCount: number;
+  totalUnits: number;
+  totalValue: number;
+  lowStockCount: number;
+  outOfStockCount: number;
+  byCategory: InventoryCategorySummaryDto[];
+}
+
+export interface InventoryListResponseDto {
+  items: InventoryItemDto[];
+  summary: InventorySummaryDto;
+}
+
+export interface UpsertInventoryItemRequest {
+  name: string;
+  category: string;
+  quantity: number;
+  initialQuantity?: number;
+  minStock?: number;
+  unit?: string;
+  unitPrice?: number;
+  notes: string | null;
+}
+
+export type InventoryImportPriceSource = "Estimated" | "AiQuote";
+
+export interface ImportProjectInventoryResultDto {
+  importedCount: number;
+  skippedCount: number;
+  items: InventoryItemDto[];
+  aiPricedCount: number;
+}
+
+export type InventoryActionKind = "List" | "Summary" | "Create" | "Update" | "AdjustStock" | "Delete" | "Unknown";
+
+export interface InventoryProposalDto {
+  action: InventoryActionKind;
+  summary: string;
+  itemId: string | null;
+  name: string | null;
+  category: string | null;
+  quantity: number | null;
+  initialQuantity: number | null;
+  minStock: number | null;
+  unit: string | null;
+  unitPrice: number | null;
+  notes: string | null;
+  delta: number | null;
+}
+
+export interface InventoryAskResponseDto {
+  message: string;
+  items: InventoryItemDto[] | null;
+  summary: InventorySummaryDto | null;
+  proposal: InventoryProposalDto | null;
+  remainingToday: number;
+}
+
+export interface InventoryApplyRequest {
+  action: InventoryActionKind;
+  itemId: string | null;
+  name: string | null;
+  category: string | null;
+  quantity: number | null;
+  initialQuantity: number | null;
+  minStock: number | null;
+  unit: string | null;
+  unitPrice: number | null;
+  notes: string | null;
+  delta: number | null;
+}
+
+export interface InventoryApplyResponseDto {
+  message: string;
+  item: InventoryItemDto | null;
+}

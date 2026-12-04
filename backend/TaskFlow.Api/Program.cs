@@ -30,6 +30,11 @@ builder.Services.AddScoped<IBudgetItemClassifier, FoundryBudgetItemClassifier>()
 builder.Services.AddScoped<IBudgetItemQuoter, FoundryBudgetItemQuoter>();
 builder.Services.AddScoped<IBudgetDrafter, FoundryBudgetDrafter>();
 builder.Services.AddScoped<IBudgetReviewer, FoundryBudgetReviewer>();
+builder.Services.AddScoped<InventoryService>();
+builder.Services.AddScoped<IInventoryAssistant, FoundryInventoryAssistant>();
+builder.Services.AddMcpServer()
+    .WithHttpTransport(options => options.Stateless = true)
+    .WithTools<InventoryMcpTools>();
 
 var jwtSection = builder.Configuration.GetSection("Jwt");
 // Checked here because the JWT options below only run on the first authenticated request.
@@ -133,6 +138,10 @@ app.UseAuthentication();
 app.UseAuthorization();
 
 app.MapControllers();
+// Mounted before MapFallbackToFile so /mcp never falls through to index.html and always requires JWT.
+app.MapMcp("/mcp").RequireAuthorization();
+// Stateless MCP only serves POST; block GET /mcp from reaching the SPA fallback.
+app.MapGet("/mcp", () => Results.StatusCode(StatusCodes.Status405MethodNotAllowed)).RequireAuthorization();
 
 // Serve the built React app (wwwroot) from the same host as the API, so the
 // whole product lives behind a single Azure URL with no cross-origin setup.

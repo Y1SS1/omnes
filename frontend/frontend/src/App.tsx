@@ -6,6 +6,7 @@ import LoginPage from "./pages/LoginPage";
 import RegisterPage from "./pages/RegisterPage";
 import RegisterWorkerPage from "./pages/RegisterWorkerPage";
 import WalletPage from "./pages/WalletPage";
+import InventoryPage from "./pages/InventoryPage";
 import ReportsPage from "./pages/ReportsPage";
 import BudgetProjectsPage from "./pages/BudgetProjectsPage";
 import BudgetProjectPage from "./pages/BudgetProjectPage";
@@ -39,6 +40,7 @@ function AppRoutes() {
         {/* La pantalla de inicio es donde se suben y cotizan los presupuestos. */}
         <Route path="/" element={<BudgetProjectsPage />} />
         <Route path="/wallet" element={<WalletPage />} />
+        <Route path="/inventory" element={<InventoryPage />} />
         {/* Presupuesto y Ahorros ahora viven dentro de Billetera. */}
         <Route path="/budget" element={<Navigate to="/wallet" replace />} />
         <Route path="/savings" element={<Navigate to="/wallet" replace />} />

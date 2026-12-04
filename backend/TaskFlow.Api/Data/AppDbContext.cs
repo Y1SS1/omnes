@@ -24,6 +24,7 @@ public class AppDbContext : DbContext
     public DbSet<BudgetItem> BudgetItems => Set<BudgetItem>();
     public DbSet<PlannedItem> PlannedItems => Set<PlannedItem>();
     public DbSet<AiUsage> AiUsages => Set<AiUsage>();
+    public DbSet<InventoryItem> InventoryItems => Set<InventoryItem>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
@@ -130,6 +131,19 @@ public class AppDbContext : DbContext
             // The copy only makes sense while its source project exists.
             e.HasOne(i => i.BudgetProject).WithMany()
                 .HasForeignKey(i => i.BudgetProjectId).OnDelete(DeleteBehavior.Cascade);
+        });
+
+        modelBuilder.Entity<InventoryItem>(e =>
+        {
+            e.Property(i => i.Name).HasMaxLength(200);
+            e.Property(i => i.Category).HasMaxLength(200);
+            e.Property(i => i.InitialQuantity).HasDefaultValue(1);
+            e.Property(i => i.Unit).HasMaxLength(40).HasDefaultValue("unidades");
+            e.Property(i => i.UnitPrice).HasPrecision(14, 2);
+            e.Property(i => i.Notes).HasMaxLength(500);
+            e.HasIndex(i => new { i.UserId, i.Category });
+            e.HasOne(i => i.User).WithMany()
+                .HasForeignKey(i => i.UserId).OnDelete(DeleteBehavior.Cascade);
         });
     }
 }

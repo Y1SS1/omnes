@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { ChartLine, House, Menu, Users, Wallet, X, type LucideIcon } from "lucide-react";
+import { ChartLine, House, Menu, Package, Users, Wallet, X, type LucideIcon } from "lucide-react";
 import { Link, NavLink, Outlet, useLocation, useNavigate } from "react-router-dom";
 import { useAuth } from "../context/AuthContext";
 import { Logo } from "./Logo";
@@ -11,6 +11,7 @@ type NavItem = { to: string; label: string; icon: LucideIcon; end?: boolean; als
 const navItems: NavItem[] = [
   { to: "/", label: "Inicio", icon: House, end: true, alsoActiveOn: "/presupuestos/" },
   { to: "/wallet", label: "Billetera", icon: Wallet },
+  { to: "/inventory", label: "Inventario", icon: Package },
   { to: "/reports", label: "Reportes", icon: ChartLine },
 ];
 

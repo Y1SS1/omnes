@@ -5,6 +5,7 @@ public class AiUsage
 {
     public const string BudgetDraft = "budget-draft";
     public const string BudgetReview = "budget-review";
+    public const string InventoryQuery = "inventory-query";
 
     public Guid Id { get; set; } = Guid.NewGuid();
     public Guid UserId { get; set; }
