@@ -8,8 +8,8 @@
 $ErrorActionPreference = "Stop"
 
 $root = $PSScriptRoot
-$frontend = "$root\frontend\frontend"
-$api = "$root\backend\TaskFlow.Api"
+$frontend = [IO.Path]::Combine($root, "frontend", "frontend")
+$api = [IO.Path]::Combine($root, "backend", "TaskFlow.Api")
 
 Add-Type -AssemblyName System.IO.Compression
 Add-Type -AssemblyName System.IO.Compression.FileSystem
@@ -29,20 +29,21 @@ try {
     Invoke-Tool "compilar el frontend" { npm run build }
 
     Write-Host "2/4 Copying frontend into backend/wwwroot..." -ForegroundColor Cyan
-    $wwwroot = "$api\wwwroot"
+    $wwwroot = [IO.Path]::Combine($api, "wwwroot")
     if (Test-Path $wwwroot) { Remove-Item $wwwroot -Recurse -Force }
     New-Item -ItemType Directory -Path $wwwroot | Out-Null
-    Copy-Item "$frontend\dist\*" $wwwroot -Recurse
+    Copy-Item ([IO.Path]::Combine($frontend, "dist", "*")) $wwwroot -Recurse
 
     Write-Host "3/4 Publishing backend..." -ForegroundColor Cyan
     Set-Location $api
-    if (Test-Path .\publish) { Remove-Item .\publish -Recurse -Force }
-    Invoke-Tool "publicar el backend" { dotnet publish -c Release -o .\publish }
+    $publishDir = [IO.Path]::Combine($api, "publish")
+    if (Test-Path $publishDir) { Remove-Item $publishDir -Recurse -Force }
+    Invoke-Tool "publicar el backend" { dotnet publish -c Release -o $publishDir }
 
     Write-Host "4/4 Zipping (forward-slash paths, required on Linux App Service) and deploying..." -ForegroundColor Cyan
-    $zipPath = "$api\omnes-api.zip"
+    $zipPath = [IO.Path]::Combine($api, "omnes-api.zip")
     if (Test-Path $zipPath) { Remove-Item $zipPath -Force }
-    $publish = (Resolve-Path .\publish).Path
+    $publish = (Resolve-Path $publishDir).Path
     $zip = [IO.Compression.ZipFile]::Open($zipPath, [IO.Compression.ZipArchiveMode]::Create)
     try {
         Get-ChildItem $publish -Recurse -File | ForEach-Object {
