@@ -13,6 +13,7 @@ interface AuthContextValue {
   user: AuthUser | null;
   isAdmin: boolean;
   login: (email: string, password: string) => Promise<void>;
+  loginWithGoogle: (idToken: string) => Promise<void>;
   register: (email: string, password: string, displayName: string) => Promise<void>;
   registerWorker: (firstName: string, lastName: string, password: string) => Promise<string>;
   logout: () => void;
@@ -53,6 +54,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       isAdmin: user?.role === "Admin",
       login: async (email, password) => {
         persist(await authApi.login(email, password));
+      },
+      loginWithGoogle: async (idToken) => {
+        persist(await authApi.loginWithGoogle(idToken));
       },
       register: async (email, password, displayName) => {
         persist(await authApi.register(email, password, displayName));

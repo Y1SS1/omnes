@@ -14,19 +14,99 @@ namespace TaskFlow.Api.Controllers;
 public class AuthController : ControllerBase
 {
     private const string WorkerEmailDomain = "omnes.cl";
+    private const string PasswordDisabledMessage = "El inicio de sesión con contraseña está deshabilitado. Ingresa con tu cuenta de Google.";
 
     private readonly AppDbContext _db;
     private readonly JwtTokenService _jwt;
+    private readonly IGoogleTokenValidator? _googleValidator;
+    private readonly string? _googleClientId;
+    private readonly bool _allowPasswordLogin;
 
-    public AuthController(AppDbContext db, JwtTokenService jwt)
+    public AuthController(
+        AppDbContext db,
+        JwtTokenService jwt,
+        IGoogleTokenValidator? googleValidator = null,
+        IConfiguration? configuration = null)
     {
         _db = db;
         _jwt = jwt;
+        _googleValidator = googleValidator;
+        _googleClientId = configuration?["Google:ClientId"]?.Trim();
+        // Default to true when no configuration is injected (keeps existing unit tests simple),
+        // while appsettings.json explicitly sets Auth:AllowPasswordLogin = false in production.
+        _allowPasswordLogin = configuration?.GetValue<bool?>("Auth:AllowPasswordLogin") ?? true;
+    }
+
+    [HttpGet("config")]
+    public ActionResult<AuthConfigResponse> GetConfig() =>
+        Ok(new AuthConfigResponse(
+            string.IsNullOrWhiteSpace(_googleClientId) ? null : _googleClientId,
+            _allowPasswordLogin));
+
+    [HttpPost("google")]
+    public async Task<ActionResult<AuthResponse>> GoogleLogin(
+        GoogleLoginRequest req, CancellationToken cancellationToken = default)
+    {
+        var idToken = req.IdToken?.Trim() ?? string.Empty;
+        if (idToken.Length == 0)
+            return BadRequest("Falta el token de Google.");
+        if (_googleValidator is null)
+            return StatusCode(StatusCodes.Status503ServiceUnavailable,
+                "El inicio de sesión con Google no está configurado en el servidor.");
+
+        GoogleUserInfo googleUser;
+        try
+        {
+            googleUser = await _googleValidator.ValidateAsync(idToken, cancellationToken);
+        }
+        catch (GoogleAuthException ex)
+        {
+            return Unauthorized(ex.Message);
+        }
+
+        var email = googleUser.Email.Trim().ToLowerInvariant();
+        var displayName = string.IsNullOrWhiteSpace(googleUser.DisplayName) ? email : googleUser.DisplayName.Trim();
+        var isAdminEmail = email == AppConstants.AdminEmail;
+
+        var user = await _db.Users.FirstOrDefaultAsync(u => u.Email == email, cancellationToken);
+        if (user is null)
+        {
+            user = new User
+            {
+                Email = email,
+                PasswordHash = string.Empty,
+                DisplayName = displayName,
+                Role = isAdminEmail ? UserRole.Admin : UserRole.Trabajador,
+            };
+            _db.Users.Add(user);
+            await _db.SaveChangesAsync(cancellationToken);
+        }
+        else
+        {
+            var changed = false;
+            if (!string.Equals(user.DisplayName, displayName, StringComparison.Ordinal))
+            {
+                user.DisplayName = displayName;
+                changed = true;
+            }
+            if (isAdminEmail && user.Role != UserRole.Admin)
+            {
+                user.Role = UserRole.Admin;
+                changed = true;
+            }
+            if (changed) await _db.SaveChangesAsync(cancellationToken);
+        }
+
+        var token = _jwt.GenerateToken(user);
+        return Ok(new AuthResponse(token, user.Id, user.Email, user.DisplayName, user.Role.ToString(), user.JobTitle));
     }
 
     [HttpPost("register")]
     public async Task<ActionResult<AuthResponse>> Register(RegisterRequest req)
     {
+        if (!_allowPasswordLogin)
+            return StatusCode(StatusCodes.Status403Forbidden, PasswordDisabledMessage);
+
         if (string.IsNullOrWhiteSpace(req.Email) || string.IsNullOrWhiteSpace(req.Password))
             return BadRequest("Email y contraseña son obligatorios.");
 
@@ -51,6 +131,9 @@ public class AuthController : ControllerBase
     [HttpPost("register-worker")]
     public async Task<ActionResult<AuthResponse>> RegisterWorker(RegisterWorkerRequest req)
     {
+        if (!_allowPasswordLogin)
+            return StatusCode(StatusCodes.Status403Forbidden, PasswordDisabledMessage);
+
         if (string.IsNullOrWhiteSpace(req.FirstName) || string.IsNullOrWhiteSpace(req.LastName) || string.IsNullOrWhiteSpace(req.Password))
             return BadRequest("Nombre, apellido y contraseña son obligatorios.");
 
@@ -83,9 +166,12 @@ public class AuthController : ControllerBase
     [HttpPost("login")]
     public async Task<ActionResult<AuthResponse>> Login(LoginRequest req)
     {
+        if (!_allowPasswordLogin)
+            return StatusCode(StatusCodes.Status403Forbidden, PasswordDisabledMessage);
+
         var email = req.Email.Trim().ToLowerInvariant();
         var user = await _db.Users.FirstOrDefaultAsync(u => u.Email == email);
-        if (user is null || !BCrypt.Net.BCrypt.Verify(req.Password, user.PasswordHash))
+        if (user is null || string.IsNullOrEmpty(user.PasswordHash) || !BCrypt.Net.BCrypt.Verify(req.Password, user.PasswordHash))
             return Unauthorized("Credenciales inválidas.");
 
         var token = _jwt.GenerateToken(user);

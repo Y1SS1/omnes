@@ -9,6 +9,21 @@ export interface AuthResponse {
   jobTitle: string | null;
 }
 
+export interface AuthConfigResponse {
+  googleClientId: string | null;
+  allowPasswordLogin: boolean;
+}
+
+export async function getAuthConfig() {
+  const { data } = await api.get<AuthConfigResponse>("/auth/config");
+  return data;
+}
+
+export async function loginWithGoogle(idToken: string) {
+  const { data } = await api.post<AuthResponse>("/auth/google", { idToken });
+  return data;
+}
+
 export async function register(email: string, password: string, displayName: string) {
   const { data } = await api.post<AuthResponse>("/auth/register", { email, password, displayName });
   return data;

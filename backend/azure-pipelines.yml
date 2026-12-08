@@ -183,6 +183,7 @@ stages:
           # the same step as the test because the agent may stop what a step leaves running.
           - script: |
               export Jwt__Key="$(openssl rand -base64 48)"
+              export Auth__AllowPasswordLogin=true
               export ConnectionStrings__DefaultConnection="Host=localhost;Port=5432;Database=omnes_perf;Username=postgres"
               export ASPNETCORE_ENVIRONMENT=Production
               export ASPNETCORE_URLS=http://127.0.0.1:5000

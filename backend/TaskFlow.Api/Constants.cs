@@ -2,5 +2,5 @@ namespace TaskFlow.Api;
 
 public static class AppConstants
 {
-    public const string AdminEmail = "vyissi@omnes.cl";
+    public const string AdminEmail = "victoryissi122@gmail.com";
 }

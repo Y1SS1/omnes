@@ -93,8 +93,14 @@ export default function Layout() {
 
           <div className="hidden md:flex items-center gap-2 ml-auto shrink-0">
             {user && (
-              <button ref={userMenuBtnRef} onClick={() => setShowUserMenu((s) => !s)} aria-label="Cuenta" className="rounded-full ring-2 ring-white/20 hover:ring-highlight">
+              <button
+                ref={userMenuBtnRef}
+                onClick={() => setShowUserMenu((s) => !s)}
+                aria-label="Cuenta"
+                className="flex items-center gap-2 rounded-full pl-1 pr-3 py-1 hover:bg-white/10 transition-colors"
+              >
                 <Avatar name={user.displayName} id={user.userId} size={32} />
+                <span className="text-sm font-semibold text-on-night max-w-[160px] truncate">{user.displayName}</span>
               </button>
             )}
           </div>

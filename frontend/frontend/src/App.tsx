@@ -3,8 +3,7 @@ import { AuthProvider, useAuth } from "./context/AuthContext";
 import { CurrencyProvider } from "./context/CurrencyContext";
 import Layout from "./components/Layout";
 import LoginPage from "./pages/LoginPage";
-import RegisterPage from "./pages/RegisterPage";
-import RegisterWorkerPage from "./pages/RegisterWorkerPage";
+import PrivacyPage from "./pages/PrivacyPage";
 import WalletPage from "./pages/WalletPage";
 import InventoryPage from "./pages/InventoryPage";
 import ReportsPage from "./pages/ReportsPage";
@@ -28,8 +27,9 @@ function AppRoutes() {
   return (
     <Routes>
       <Route path="/login" element={<LoginPage />} />
-      <Route path="/register" element={<RegisterPage />} />
-      <Route path="/registro-trabajador" element={<RegisterWorkerPage />} />
+      <Route path="/privacidad" element={<PrivacyPage />} />
+      <Route path="/register" element={<Navigate to="/login" replace />} />
+      <Route path="/registro-trabajador" element={<Navigate to="/login" replace />} />
       <Route
         element={
           <ProtectedRoute>
